@@ -1,6 +1,9 @@
-#include "PluginEditor.h"
+﻿#include "PluginEditor.h"
 #include "Engine/RoutingGraph.h"
 #include "Modulation/ModulationEngine.h"
+#include "AcnaUserPaths.h"
+#include "AcnaBrandTheme.h"
+#include "AcnaBrand.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -10,18 +13,45 @@
 namespace acna::ui
 {
 //==============================================================================
-const juce::Colour bg       (0xff07080b);
-const juce::Colour panel    (0xff0d0f14);
-const juce::Colour panel2   (0xff12151c);
-const juce::Colour panel3   (0xff181c25);
-const juce::Colour line     (0xff242833);
-const juce::Colour lineSoft (0xff1a1e27);
-const juce::Colour ink      (0xffe9ebf2);
-const juce::Colour muted    (0xff7c8394);
-const juce::Colour accent   (0xffa78bfa);
-const juce::Colour accent2  (0xff7c5cf0);
-const juce::Colour mint     (0xff5eead4);
-const juce::Colour danger   (0xffff7b8a);
+juce::Colour bg       (0xff07080b);
+juce::Colour panel    (0xff0d0f14);
+juce::Colour panel2   (0xff12151c);
+juce::Colour panel3   (0xff181c25);
+juce::Colour line     (0xff242833);
+juce::Colour lineSoft (0xff1a1e27);
+juce::Colour ink      (0xffe9ebf2);
+juce::Colour muted    (0xff7c8394);
+juce::Colour accent   (0xffa78bfa);
+juce::Colour accent2  (0xff7c5cf0);
+juce::Colour mint     (0xff5eead4);
+juce::Colour danger   (0xffff7b8a);
+
+void refreshBrandPalette()
+{
+    const auto& p = acna::brandtheme::palette();
+    bg = p.background;
+    panel = p.surface;
+    panel2 = p.surfaceAlt;
+    panel3 = p.surfaceAlt;
+    line = p.border;
+    lineSoft = p.border.darker (0.4f);
+    ink = p.text;
+    muted = p.textMuted;
+    accent = p.accent;
+    accent2 = p.secondary;
+    mint = p.secondarySoft;
+    danger = p.danger;
+}
+
+struct BrandThemeInit
+{
+    BrandThemeInit()
+    {
+        acna::brandtheme::initProduct (acna::brandtheme::Product::Temporal);
+        refreshBrandPalette();
+        acna::brandtheme::addListener ([] { refreshBrandPalette(); });
+    }
+} brandThemeInit;
 
 static juce::Font fnt (float size, bool bold = false)
 {
@@ -45,9 +75,7 @@ static void styleLabel (juce::Label& l, const juce::String& text, float size, ju
 
 static juce::File presetFolder()
 {
-    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-        .getChildFile ("ACNA TEMPORAL")
-        .getChildFile ("Presets");
+    return acna::userpaths::presets ("TEMPORAL");
 }
 
 static void formatSlider (juce::Slider& s, const juce::String& suffix, int decimals, bool percent)
@@ -3012,7 +3040,9 @@ ACNATemporalAudioProcessorEditor::ACNATemporalAudioProcessorEditor (ACNATemporal
     setResizable (true, true);
     setResizeLimits (1180, 760, 2400, 1500);
 
-    acna::ui::styleLabel (brand, "A C N A", 13.0f, acna::ui::muted, true);
+    brand.setText ({}, juce::dontSendNotification);
+    brand.setVisible (false);
+    brand.setJustificationType (juce::Justification::centredLeft);
     acna::ui::styleLabel (title, "TEMPORAL", 24.0f, acna::ui::ink, true);
     acna::ui::styleLabel (subtitle, "SPECTRAL / TEMPORAL / RHYTHMIC MULTI-EFFECT", 8.5f, acna::ui::muted);
     addAndMakeVisible (brand);
@@ -3305,6 +3335,18 @@ void ACNATemporalAudioProcessorEditor::updateUndoButtons()
     redoButton->setEnabled (undoIndex >= 0 && undoIndex + 1 < (int) undoHistory.size());
 }
 
+bool ACNATemporalAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
+{
+    if (acna::brandtheme::handleThemeKey (key))
+    {
+        acna::ui::refreshBrandPalette();
+        sendLookAndFeelChange();
+        repaint();
+        return true;
+    }
+    return false;
+}
+
 void ACNATemporalAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (acna::ui::bg);
@@ -3319,6 +3361,9 @@ void ACNATemporalAudioProcessorEditor::paint (juce::Graphics& g)
 
     g.setColour (acna::ui::lineSoft);
     g.fillRect (4, 10, 2, 46);
+
+    acna::brand::drawMark (g, brand.getBounds().toFloat().withSizeKeepingCentre (14.0f, 14.0f),
+                           acna::ui::ink, acna::ui::accent);
 }
 
 void ACNATemporalAudioProcessorEditor::resized()
@@ -3366,6 +3411,7 @@ void ACNATemporalAudioProcessorEditor::resized()
     moduleEditor->setBounds (body.reduced (8));
     modulation->setBounds (modArea.reduced (8));
 }
+
 
 
 
